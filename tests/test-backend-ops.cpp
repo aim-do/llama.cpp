@@ -16721,6 +16721,31 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     test_cases.emplace_back(new test_flash_attn_ext_bias_indexed(128, 2, 3, 1100,   7, 2, 33, false, true, GGML_TYPE_Q8_0));
     test_cases.emplace_back(new test_flash_attn_ext_bias_indexed(72, 2, 3, 545, 65, 1, 17, false, true, GGML_TYPE_F16, 10.0f, true));
 
+    // Grouped split-KV (neq1 in 1..63, n_stream == 1) coverage: indexed bias + sinks + softcap + mask_row + causal, MHA, multi-tile GQA, and dispatch boundaries
+    for (int64_t nb : {5, 17, 63}) {
+        test_cases.emplace_back(new test_flash_attn_ext_bias_indexed(128, 2, 3, 768, nb, 1, 17, false, true,  GGML_TYPE_F16, 10.0f, false, true));
+        test_cases.emplace_back(new test_flash_attn_ext_bias_indexed(128, 2, 3, 768, nb, 1, 17, false, false, GGML_TYPE_F16,  0.0f, true,  false));
+        test_cases.emplace_back(new test_flash_attn_ext_bias_indexed(128, 2, 3, 768, nb, 1, 17, false, true,  GGML_TYPE_F32,  0.0f, false, true));
+    }
+    for (int64_t nb : {1, 2, 5, 33, 63}) {
+        test_cases.emplace_back(new test_flash_attn_ext(128, 128, 4, {1, 1}, 768, nb, true, true, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+        test_cases.emplace_back(new test_flash_attn_ext(128, 128, 4, {1, 1}, 768, nb, true, false, 8.0f, 10.0f, GGML_PREC_F32, GGML_TYPE_F32, GGML_TYPE_F32));
+        test_cases.emplace_back(new test_flash_attn_ext(128, 128, 2, {7, 1}, 768, nb, true, true, 8.0f, 10.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+    }
+    // Dispatch boundaries: KV=511/512, N=63/64, G*N=64/65, unmasked tail, second-tile -inf mask, and 64 MiB cap boundary at 8 threads
+    for (int64_t kv : {511, 512}) {
+        test_cases.emplace_back(new test_flash_attn_ext(128, 128, 2, {4, 1}, kv, 5, true, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+        test_cases.emplace_back(new test_flash_attn_ext(128, 128, 2, {4, 1}, kv, 5, true, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F32, GGML_TYPE_F32));
+    }
+    test_cases.emplace_back(new test_flash_attn_ext(128, 128, 2, {4, 1}, 512, 63, true, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+    test_cases.emplace_back(new test_flash_attn_ext(128, 128, 2, {4, 1}, 512, 64, true, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+    test_cases.emplace_back(new test_flash_attn_ext(128, 128, 2, {4, 1}, 512, 16, true, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+    test_cases.emplace_back(new test_flash_attn_ext(128, 128, 2, {5, 1}, 512, 13, true, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+    test_cases.emplace_back(new test_flash_attn_ext(128, 128, 2, {4, 1}, 525,  5, false, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+    test_cases.emplace_back(new test_flash_attn_ext_swa(2, 5, 512, 13, 128, 0, true));
+    test_cases.emplace_back(new test_flash_attn_ext(256, 256, 32, {4, 1}, 512, 63, true, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+    test_cases.emplace_back(new test_flash_attn_ext(256, 256, 33, {4, 1}, 512, 63, true, false, 0.0f, 0.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+
     // Head and KV tails in non-causal vision attention.
     test_cases.emplace_back(new test_flash_attn_ext(72, 72, 4, {1, 1}, 64, 65, false, false));
     test_cases.emplace_back(new test_flash_attn_ext(80, 80, 4, {1, 1}, 65, 65, false, false));

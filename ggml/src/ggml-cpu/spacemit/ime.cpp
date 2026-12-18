@@ -953,24 +953,7 @@ class tensor_traits_common : public tensor_traits_base {
         switch (op->op) {
             case GGML_OP_FLASH_ATTN_EXT:
                 {
-                    const int     n_tasks = n_threads;
-                    const int64_t neq2    = op->src[0]->ne[2];  // number of query heads
-                    const int64_t DK      = op->src[1]->ne[0];
-                    const int64_t DV      = op->src[2]->ne[0];  // DV
-
-                    // Tiled flash attention scratch (tile sizes defined in common.h)
-                    // Per-thread: Q_q + KQ + mask + VKQ32 + V32 + K_f32 + k_tmp + padding
-                    size_t prefill = sizeof(float) *
-                                     (GGML_FA_TILE_Q * DK + 2 * GGML_FA_TILE_Q * GGML_FA_TILE_KV + GGML_FA_TILE_Q * DV +
-                                      GGML_FA_TILE_KV * DV + GGML_FA_TILE_KV * DK + DK) *
-                                     n_tasks;
-
-                    // Decode path: n_kv_chunks = n_tasks (one chunk per thread)
-                    // Per-thread: VKQ accmulator (DV), partial M, partial S + intra-thread scratch for V, Q and VKQ
-                    size_t n_chunks = n_tasks;
-                    size_t decode   = sizeof(float) * (neq2 * n_chunks * (2 + DV) + n_tasks * (DK + 2 * DV));
-
-                    size = MAX(prefill, decode);
+                    size = ggml_compute_forward_flash_attn_ext_work_size(n_threads, op);
                 }
                 return true;
             default:

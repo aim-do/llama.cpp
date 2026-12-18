@@ -87,6 +87,17 @@ void ggml_compute_forward_tri(const struct ggml_compute_params * params, struct 
 void ggml_compute_forward_fill(const struct ggml_compute_params * params, struct ggml_tensor * dst);
 void ggml_compute_forward_sleep(const struct ggml_compute_params * params, struct ggml_tensor * dst);
 void ggml_compute_forward_flash_attn_ext(const struct ggml_compute_params * params, struct ggml_tensor * dst);
+bool   ggml_compute_forward_flash_attn_ext_use_grouped_split_kv(const struct ggml_tensor * dst, int n_tasks);
+size_t ggml_compute_forward_flash_attn_ext_work_size(int n_tasks, const struct ggml_tensor * dst);
+int64_t ggml_fa_grouped_per_thread_floats(int64_t DK, int64_t DV);
+void   ggml_compute_forward_flash_attn_ext_grouped_chunk(
+        const struct ggml_compute_params * params,
+        struct ggml_tensor * dst,
+        int64_t ik2,
+        int64_t ic_start,
+        int64_t ic_end,
+        float * partials,
+        int64_t partial_stride);
 void ggml_compute_forward_flash_attn_back(
         const struct ggml_compute_params * params,
         const bool masked,
